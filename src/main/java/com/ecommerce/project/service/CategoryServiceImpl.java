@@ -1,49 +1,63 @@
 package com.ecommerce.project.service;
 
+import com.ecommerce.project.exceptions.APIException;
+import com.ecommerce.project.exceptions.ResourceNotFoundException;
 import com.ecommerce.project.model.Category;
+import com.ecommerce.project.payload.CategoryDTO;
+import com.ecommerce.project.payload.CategoryResponse;
 import com.ecommerce.project.repositories.CategoryRepository;
-import org.apache.logging.log4j.ThreadContext;
+import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 public class CategoryServiceImpl implements CategoryService {
+ @Autowired
+  private  CategoryRepository categoryRepository;
 
-//    private Long nextId = 1L;
+ @Autowired
+   private ModelMapper modelMapper;
 
-//    private List<Category> categories = new ArrayList<>() ;
-
-    @Autowired
-    private CategoryRepository categoryRepository;
     @Override
-    public List<Category> getAllCategories() {
-        return categoryRepository.findAll();
+    public CategoryResponse getAllCategories() {
+        List<Category> categories = categoryRepository.findAll();
+        if (categories.isEmpty()) {
+            throw new APIException("No categories created till now !!!");
+        }
+        List<CategoryDTO> categoryDTOS = categories.stream()
+                .map(category -> modelMapper.map(category, CategoryDTO.class))
+                .toList();
+        CategoryResponse categoryResponse = new CategoryResponse();
+        categoryResponse.setContent(categoryDTOS);
+        return categoryResponse;
     }
 
     @Override
-    public void createCategory(Category category) {
-        category.setCategoryId(null); // Let the database generate the ID
-        categoryRepository.save(category);
+    public CategoryDTO createCategory(CategoryDTO categoryDTO) {
+        Category category = modelMapper.map(categoryDTO, Category.class);
+        Category categoryFromDb = categoryRepository.findByCategoryName(categoryDTO.getCategoryName());
+        if (categoryFromDb != null) {
+            throw new APIException("Category with name " + categoryDTO.getCategoryName() + " already exists !!!");
+        }
+        Category savedCategory= categoryRepository.save(category);
+        return modelMapper.map(savedCategory, CategoryDTO.class);
     }
 
     @Override
     public String deleteCategory(Long categoryId) {
-        Category category = categoryRepository.findById(categoryId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category with categoryId " + categoryId + " not found"));
+        Category category = categoryRepository.findById(categoryId).orElseThrow(() -> new ResourceNotFoundException("Category", "categoryId", categoryId ));
 
         categoryRepository.delete(category);
         return "Category with categoryId " + categoryId + " deleted successfully";
     }
 
     @Override
-    public Category updateCategoty(Category category, Long categoryId) {
+    public Category updateCategory(Category category, Long categoryId) {
         Optional<Category> savedCategoryOptional= categoryRepository.findById(categoryId);
-        Category savedcategory = savedCategoryOptional.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category with categoryId " + categoryId + " not found"));
+        Category savedcategory = savedCategoryOptional.orElseThrow(() -> new ResourceNotFoundException("Category", "categoryId", categoryId ));
         category.setCategoryId(categoryId);
         savedcategory =  categoryRepository.save(category);
         return savedcategory;
