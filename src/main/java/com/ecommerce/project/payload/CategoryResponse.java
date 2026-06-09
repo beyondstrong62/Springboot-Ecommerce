@@ -11,13 +11,9 @@ import java.util.List;
 @AllArgsConstructor
 public class CategoryResponse {
     private List<CategoryDTO> content;
-
-    // Manual getter and setter
-    public List<CategoryDTO> getContent() {
-        return content;
-    }
-
-    public void setContent(List<CategoryDTO> content) {
-        this.content = content;
-    }
+    private Integer pageNumber;
+    private Integer pageSize;
+    private Long totalElements;
+    private Integer totalPages;
+    private boolean lastPage;
 }
